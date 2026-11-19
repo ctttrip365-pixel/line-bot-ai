@@ -9,6 +9,7 @@ import { answerCallbackQuery, sendTelegramMessage, TelegramUpdate } from '@/lib/
 import { routeSideJobMessage, handleSideJobCallback } from '@/lib/sidejob-intake';
 import { handleSummaryCommand } from '@/lib/sidejob-daily';
 import { runChangeDriver, consumeWaitingDate, handleChangeDriverDay } from '@/lib/change-driver';
+import { runDriverJobs, runDriverJobsFor, runUnassignedJobs } from '@/lib/driver-jobs';
 import { getRedis } from '@/lib/history';
 import { rejectPlace, adoptConflictZone } from '@/lib/place-zones';
 import { zoneLabelTh } from '@/lib/prices';
@@ -92,8 +93,15 @@ export async function POST(req: Request) {
       // คำสั่งต้องเป็นคำเดี่ยวๆ เท่านั้น (ไม่ใช่ข้อความที่ขึ้นต้นด้วยคำว่า "งาน..." เช่น "งานจากชื่อเพื่อน ...")
       // เปลี่ยนคนขับ [วันที่] — ต้องตรวจก่อนระบบ Side Jobs (ไม่งั้นข้อความนี้ถูกอ่านเป็นใบจองของเพื่อน)
       const changeDriver = text.match(/^\/?(?:เปลี่ยนคนขับ|เปลี่ยนคนขับรถ|เปลี่ยนคน|changedriver|driver)(?:\s+([\s\S]+))?$/i);
+      // งานคนขับ [ชื่อ] [เดือน] / งานว่าง [เดือน] (แชมป์สั่ง 19 พ.ย. 2026) — อ่านปฏิทินช้าได้ จึงทำเบื้องหลัง (after) ตอบ Telegram 200 ทันที
+      const driverJobs = text.match(/^\/?(?:งานคนขับ|เช็คงานคนขับ|เช็คงาน|driverjobs)(?:\s+([\s\S]+))?$/i);
+      const unassignedJobs = text.match(/^\/?(?:งานว่าง|งานไม่มีคนขับ|ยังไม่มีคนขับ|งานยังไม่มีคนขับ|unassigned)(?:\s+([\s\S]+))?$/i);
       if (changeDriver) {
         await runChangeDriver(changeDriver[1]);
+      } else if (driverJobs) {
+        after(() => runDriverJobs(driverJobs[1]));
+      } else if (unassignedJobs) {
+        after(() => runUnassignedJobs(unassignedJobs[1]));
       } else if (/^(?:\/(?:jobs?|งาน)|jobs?|งาน)\s*$/i.test(text)) {
         // ตอบรับทันที: Apps Script อาจใช้เวลาหลายสิบวินาทีตอนเริ่มทำงาน แชมป์จะได้รู้ว่าคำสั่งเข้าแล้ว
         await sendTelegramMessage('⏳ กำลังดึงรายการงาน... (ถ้า Apps Script ช้าอาจใช้เวลาครึ่งนาที)');
@@ -115,6 +123,8 @@ export async function POST(req: Request) {
           [
             'คำสั่งที่ใช้ได้:',
             '/jobs (หรือ /job, /งาน) = ดูงานที่ลงคนขับแล้วภายใน 2 เดือน พร้อมปุ่มยกเลิกคนขับ',
+            'งานคนขับ [ชื่อ] [เดือน] = งานที่กำลังจะมาถึงของคนขับคนนั้นในเดือนนั้น (ไม่ใส่ชื่อ = ปุ่มเลือกคนขับ/ทุกคน) เช่น งานคนขับ Nes พ.ย.',
+            'งานว่าง [เดือน] = งานที่ยังไม่มีคนขับของวันที่เหลือในเดือนนั้น พร้อมปุ่มจัดคนขับ เช่น งานว่าง เดือนหน้า',
             'เปลี่ยนคนขับ [วันที่] = ดึงงานทั้งหมดของวันนั้นให้เลือกงาน แล้วเลือกคนขับใหม่ เช่น "เปลี่ยนคนขับ 15/10" หรือพิมพ์แค่ "เปลี่ยนคนขับ" แล้วเลือกวัน',
             '/สรุป [เพื่อน] [เดือน] = สรุปงานที่ขับให้เพื่อน พร้อมก๊อปส่ง เช่น /สรุป ชื่อเพื่อน ต.ค. (ไม่ใส่ = ทุกคน เดือนนี้)',
             '',
@@ -158,6 +168,11 @@ export async function POST(req: Request) {
     if (action === 'cd_day') {
       await answerCallbackQuery(cq.id);
       await handleChangeDriverDay(rest[0]);
+    } else if (action === 'dj_pick') {
+      // ปุ่มเลือกคนขับจากคำสั่ง "งานคนขับ" (callback: dj_pick:<driver_id|all>:<YYYY-MM>)
+      const [driverKey, month] = rest;
+      await answerCallbackQuery(cq.id);
+      after(() => runDriverJobsFor(driverKey, month));
     } else if (action === 'confirm_assign') {
       const [bookingEventId, driverId, driverDisplayName] = rest;
       const changed = await confirmAssignment(bookingEventId, driverId, driverDisplayName);
