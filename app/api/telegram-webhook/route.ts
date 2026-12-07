@@ -21,6 +21,7 @@ import { markNeedsReassignment } from '@/lib/assignments';
 import { invalidateJobsCache } from '@/lib/job-availability';
 import { monthsInRollingRange } from '@/lib/date-range';
 import { pauseBot, resumeBot, formatPauseEnd } from '@/lib/pause';
+import { HELP_COMMAND_RE, buildHelpText } from '@/lib/telegram-help';
 import { log } from '@/lib/log';
 
 export const runtime = 'nodejs';
@@ -96,7 +97,10 @@ export async function POST(req: Request) {
       // งานคนขับ [ชื่อ] [เดือน] / งานว่าง [เดือน] (แชมป์สั่ง 19 พ.ย. 2026) — อ่านปฏิทินช้าได้ จึงทำเบื้องหลัง (after) ตอบ Telegram 200 ทันที
       const driverJobs = text.match(/^\/?(?:งานคนขับ|เช็คงานคนขับ|เช็คงาน|driverjobs)(?:\s+([\s\S]+))?$/i);
       const unassignedJobs = text.match(/^\/?(?:งานว่าง|งานไม่มีคนขับ|ยังไม่มีคนขับ|งานยังไม่มีคนขับ|unassigned)(?:\s+([\s\S]+))?$/i);
-      if (changeDriver) {
+      if (HELP_COMMAND_RE.test(text)) {
+        // คู่มือ / วิธีใช้ / help / เมนู / /start — แสดงรายการคำสั่งทั้งหมด (ต้องตรวจก่อนทุกอย่าง ไม่ให้ไปเป็นใบจองของเพื่อน)
+        await sendTelegramMessage(buildHelpText());
+      } else if (changeDriver) {
         await runChangeDriver(changeDriver[1]);
       } else if (driverJobs) {
         after(() => runDriverJobs(driverJobs[1]));
@@ -119,18 +123,7 @@ export async function POST(req: Request) {
         const args = text.replace(/^\/?(?:สรุป|summary)\s*/i, '');
         after(() => handleSummaryCommand(args));
       } else if (text.startsWith('/')) {
-        await sendTelegramMessage(
-          [
-            'คำสั่งที่ใช้ได้:',
-            '/jobs (หรือ /job, /งาน) = ดูงานที่ลงคนขับแล้วภายใน 2 เดือน พร้อมปุ่มยกเลิกคนขับ',
-            'งานคนขับ [ชื่อ] [เดือน] = งานที่กำลังจะมาถึงของคนขับคนนั้นในเดือนนั้น (ไม่ใส่ชื่อ = ปุ่มเลือกคนขับ/ทุกคน) เช่น งานคนขับ Nes พ.ย.',
-            'งานว่าง [เดือน] = งานที่ยังไม่มีคนขับของวันที่เหลือในเดือนนั้น พร้อมปุ่มจัดคนขับ เช่น งานว่าง เดือนหน้า',
-            'เปลี่ยนคนขับ [วันที่] = ดึงงานทั้งหมดของวันนั้นให้เลือกงาน แล้วเลือกคนขับใหม่ เช่น "เปลี่ยนคนขับ 15/10" หรือพิมพ์แค่ "เปลี่ยนคนขับ" แล้วเลือกวัน',
-            '/สรุป [เพื่อน] [เดือน] = สรุปงานที่ขับให้เพื่อน พร้อมก๊อปส่ง เช่น /สรุป ชื่อเพื่อน ต.ค. (ไม่ใส่ = ทุกคน เดือนนี้)',
-            '',
-            'ส่งงานที่เพื่อนฝากขับ: ส่งใบจอง PDF / รูปแคปหน้าจอ / ข้อความ ได้เลย ขึ้นต้นชื่อเพื่อน เช่น "จากชื่อเพื่อน:" ระบบจะบันทึกลงสมุดบัญชีให้ทันที',
-          ].join('\n')
-        );
+        await sendTelegramMessage(`ไม่รู้จักคำสั่งนี้ครับ — นี่คือคำสั่งที่ใช้ได้:\n\n${buildHelpText()}`);
       } else {
         // Telegram อาจยิง update เดิมซ้ำถ้าตอบช้า → กันบันทึกซ้ำด้วย update_id (ตอบ 200 ทันที แล้วทำงานต่อเบื้องหลัง)
         let duplicate = false;
