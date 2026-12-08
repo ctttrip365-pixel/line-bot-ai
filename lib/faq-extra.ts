@@ -115,12 +115,12 @@ export const EXTRA_FAQ: ExtraFaqRow[] = [
   {
     category: 'ปัญหาหน้างาน',
     question: 'จุดนัดรับที่สนามบินกระบี่ รอตรงไหน ประตูไหน ทางออกไหน เจอกันที่ไหน เที่ยวบินนี้ไปประตูไหน',
-    answer: 'จุดนัดรับที่สนามบินกระบี่มีจุดเดียวคือ ประตูทาง 15 ครับ ใช้เหมือนกันทุกเที่ยวบิน (แจ้งหมายเลขเที่ยวบินไว้เพื่อให้เรากำหนดเวลารับได้ถูกต้อง ไม่ได้ใช้เลือกประตู)',
+    answer: 'จุดนัดรับที่สนามบินกระบี่มีจุดเดียวคือ จุดนัดพบ 2 (Meeting Point 2) ใกล้ประตูทางออก 15 ในอาคารผู้โดยสารขาเข้าครับ คนขับยืนถือป้ายชื่อท่านรออยู่ที่นั่น ใช้เหมือนกันทุกเที่ยวบิน (แจ้งหมายเลขเที่ยวบินไว้เพื่อให้เรากำหนดเวลารับได้ถูกต้อง ไม่ได้ใช้เลือกประตู)',
   },
   {
     category: 'On-site issues',
     question: 'Where is the meeting point at Krabi Airport? Which door or exit should I wait at?',
-    answer: 'There is only one meeting point at Krabi Airport: Door 15, the same for every flight. (We ask for your flight number only so we can set the pickup time correctly, not to choose a door.)',
+    answer: 'There is only one meeting point at Krabi Airport: Meeting Point 2, near Exit 15 in the arrivals hall, where your driver waits holding a sign with your name. It is the same for every flight. (We ask for your flight number only so we can set the pickup time correctly, not to choose a door.)',
   },
   {
     category: 'ประเภทรถ',

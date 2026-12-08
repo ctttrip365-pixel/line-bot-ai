@@ -7,7 +7,7 @@ import type { BookingDetails } from './calendar';
 
 export type MsgLang = 'thai' | 'english' | 'other';
 
-/** รับจากสนามบินกระบี่ → มีจุดนัดรับประตูทาง 15 */
+/** รับจากสนามบินกระบี่ → มีจุดนัดรับ Meeting Point 2 ใกล้ประตูทาง 15 */
 export function isKrabiAirportPickup(pickup: string): boolean {
   return /สนามบินกระบี่|krabi\s*airport|KBV/i.test(pickup);
 }
@@ -30,10 +30,10 @@ export function customerPaidText(b: BookingDetails, lang: MsgLang = 'thai'): str
       ...(gate
         ? [
             '',
-            '📍 จุดนัดรับ: ประตูทาง 15 สนามบินกระบี่',
+            '📍 จุดนัดรับ: จุดนัดพบ 2 (Meeting Point 2) ใกล้ประตูทาง 15 สนามบินกระบี่ ในอาคารผู้โดยสารขาเข้า',
             name
-              ? `🪧 คนขับจะเขียนชื่อ "${name}" ลงป้าย และยืนถือป้ายชื่อรอท่านที่ประตูทาง 15 ออกมาแล้วมองหาป้ายชื่อของท่านได้เลยครับ`
-              : '🪧 คนขับจะเขียนชื่อท่านลงป้าย และยืนถือป้ายชื่อรอท่านที่ประตูทาง 15 ออกมาแล้วมองหาป้ายชื่อของท่านได้เลยครับ',
+              ? `🪧 คนขับจะเขียนชื่อ "${name}" ลงป้าย และยืนถือป้ายชื่อรอท่านที่จุดนัดพบ 2 (Meeting Point 2) ใกล้ประตูทาง 15 ออกมาแล้วมองหาป้ายชื่อของท่านได้เลยครับ`
+              : '🪧 คนขับจะเขียนชื่อท่านลงป้าย และยืนถือป้ายชื่อรอท่านที่จุดนัดพบ 2 (Meeting Point 2) ใกล้ประตูทาง 15 ออกมาแล้วมองหาป้ายชื่อของท่านได้เลยครับ',
           ]
         : []),
       '',
@@ -54,10 +54,10 @@ export function customerPaidText(b: BookingDetails, lang: MsgLang = 'thai'): str
     ...(gate
       ? [
           '',
-          '📍 Meeting point: Gate 15, Krabi Airport',
+          '📍 Meeting point: Meeting Point 2, near Exit 15, Krabi Airport arrivals hall',
           name
-            ? `🪧 Your driver will write "${name}" on a name board and wait for you at Gate 15 holding the sign. After you exit, just look for the board with your name.`
-            : '🪧 Your driver will write your name on a name board and wait for you at Gate 15 holding the sign. After you exit, just look for the board with your name.',
+            ? `🪧 Your driver will write "${name}" on a name board and wait for you at Meeting Point 2 (near Exit 15) holding the sign. After you exit, just look for the board with your name.`
+            : '🪧 Your driver will write your name on a name board and wait for you at Meeting Point 2 (near Exit 15) holding the sign. After you exit, just look for the board with your name.',
         ]
       : []),
     '',
