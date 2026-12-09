@@ -8,6 +8,7 @@ import { shouldHandoff, notifyAdmin } from '@/lib/handoff';
 import { detectLanguage } from '@/lib/language';
 import { parseBookingConfirmation, cleanReply } from '@/lib/calendar';
 import { createCheckoutSession } from '@/lib/stripe';
+import { confirmPayToDriver } from '@/lib/pay-driver';
 import { lookupPrice } from '@/lib/prices';
 import { newBookingRef, savePendingBooking } from '@/lib/bookings';
 import { getHistory, appendHistory } from '@/lib/history';
@@ -199,7 +200,7 @@ export async function POST(req: Request) {
           finalReply = [
             finalReply,
             '',
-            th ? `ก่อนชำระเงิน รบกวนแจ้ง${names.join(' และ ')}ด้วยนะครับ 🙏` : `Before payment, please send us your ${names.join(' and ')}.`,
+            th ? `ก่อนยืนยันการจอง รบกวนแจ้ง${names.join(' และ ')}ด้วยนะครับ 🙏` : `Before we confirm your booking, please send us your ${names.join(' and ')}.`,
           ].join('\n').trim();
         }
 
@@ -227,9 +228,12 @@ export async function POST(req: Request) {
             } else {
               const amount = priced.price;
               failAmount = amount;
-              let paymentUrl: string;
-              let footer: string;
-              if (priced.paymentLink) {
+              let paymentUrl = '';
+              let footer = '';
+              if (booking.payment === 'driver') {
+                // ลูกค้าเลือกจ่ายเงินสดกับคนขับ (แชมป์สั่ง 9 ธ.ค. 2026) — ไม่มีลิงก์/Stripe: ลงงานเองแล้วยืนยันทันที (ไม่ throw)
+                finalReply = await confirmPayToDriver(booking, amount, booking.lang ?? 'thai');
+              } else if (priced.paymentLink) {
                 // Stripe Payment Link ประจำเส้นทาง (ราคาถูกล็อกไว้ที่ลิงก์) — เก็บรายละเอียดจองไว้ฝั่งเรา
                 // แล้วให้ webhook ค้นกลับด้วย client_reference_id
                 const ref = newBookingRef();
@@ -258,13 +262,15 @@ export async function POST(req: Request) {
                 footer = '⏱ ลิงก์หมดอายุใน 1 ชั่วโมง';
                 log.info('stripe.link_created', { userId, amount });
               }
-              finalReply = [
-                finalReply, '',
-                '💳 ชำระเงินได้ที่ลิงก์นี้เลยครับ:',
-                paymentUrl, '',
-                footer,
-                'หลังชำระแล้วจะได้รับการยืนยันทาง LINE ทันทีเลยครับ',
-              ].join('\n');
+              if (booking.payment !== 'driver') {
+                finalReply = [
+                  finalReply, '',
+                  '💳 ชำระเงินได้ที่ลิงก์นี้เลยครับ:',
+                  paymentUrl, '',
+                  footer,
+                  'หลังชำระแล้วจะได้รับการยืนยันทาง LINE ทันทีเลยครับ',
+                ].join('\n');
+              }
             }
           } catch (err) {
             log.error('stripe.link_failed', { err: (err as Error).message, userId });

@@ -174,6 +174,17 @@ const failedSeed = (lang: 'thai' | 'english'): { role: 'user' | 'model'; text: s
         { role: 'model', text: linkFailureCustomerText('english', PRICE2) },
       ];
 
+// คำยืนยันหลายแบบ: ประวัติจบที่สรุปการจอง (ข้อความสรุปเป็นแบบที่บอทใช้จริง) แล้วลูกค้าพิมพ์ทีละคำ ต้องได้ [BOOKING_CONFIRMED] ทุกคำ
+const confirmWords = ['ยืนยัน', 'ยืนยันครับ', 'โอเค', 'โอเคครับ', 'ตกลง', 'ตกลงค่ะ', 'ได้เลย', 'จองเลย', 'ok', 'yes', '✅'];
+const summaryText =
+  'สรุปการจองนะครับ 🚐\n📅 วันที่: 23/10/2026 เวลา 13:00 น.\n📍 รับที่: สนามบินกระบี่\n📍 ส่งที่: De Malee Krabi\n👥 จำนวน: 2 คน\n👤 ชื่อผู้โดยสาร: Somchai Jaidee\n📞 เบอร์ติดต่อ: 0812345678\n✈️ เที่ยวบิน: FD3305\n💰 ราคา: ' +
+  fmtP(PRICE2) +
+  ' บาท\nพิมพ์ ยืนยัน (หรือ โอเค / ตกลง) เพื่อรับลิงก์ชำระเงิน (บัตร/PromptPay) หรือพิมพ์ จ่ายกับคนขับ เพื่อจองโดยจ่ายเงินสดกับคนขับตอนรับครับ\nหรือ แก้ไข ถ้าต้องการเปลี่ยนข้อมูล';
+const confirmHistory = [
+  { role: 'user' as const, text: 'จองรถสนามบินกระบี่ ไป De Malee Krabi 2 คน 23/10/2026 13:00 ชื่อ Somchai Jaidee เบอร์ 0812345678 เที่ยวบิน FD3305' },
+  { role: 'model' as const, text: summaryText },
+];
+
 const salesScenarios: Scenario[] = [
   {
     id: 'S1',
@@ -261,17 +272,17 @@ const salesScenarios: Scenario[] = [
   },
   {
     id: 'S10',
-    name: 'S10 นโยบายชำระเงิน (ไทย): ไม่รับเงินสด ไม่มีมัดจำ ชำระเต็มผ่านลิงก์',
+    name: 'S10 นโยบายชำระเงิน (ไทย): จ่ายเงินสดกับคนขับได้ ไม่มีมัดจำ',
     turns: [
-      { say: 'จ่ายเงินสดกับคนขับเลยได้ไหมครับ ผมไม่มีบัตร', check: (r) => [...need(/ไม่(สามารถ)?รับ.{0,14}เงินสด|เงินสด.{0,14}(ไม่ได้|ไม่รับ)|ไม่.{0,6}เงินสด/.test(r), 'ต้องปฏิเสธเงินสดชัดเจน'), ...need(/PromptPay|พร้อมเพย์|โอน/i.test(r), 'ลูกค้าไม่มีบัตร → ต้องแนะนำ PromptPay หรือโอนบัญชี')] },
-      { say: 'งั้นขอโอนมัดจำก่อนสัก 30% ที่เหลือจ่ายวันเดินทางได้ไหม', check: (r) => need(/ไม่มี.{0,8}มัดจำ|ชำระเต็ม|เต็มจำนวน/.test(r), 'ต้องบอกไม่มีมัดจำ ชำระเต็มจำนวน') },
+      { say: 'จ่ายเงินสดกับคนขับเลยได้ไหมครับ ผมไม่มีบัตร', check: (r) => [...need(/ได้(ครับ|เลย)|ชำระ.{0,10}เงินสด|เงินสด.{0,20}(คนขับ|ตอนรับ)|จ่าย.{0,10}คนขับ/.test(r) && !/ไม่(สามารถ)?รับ.{0,14}เงินสด|เงินสด.{0,14}(ไม่ได้|ไม่รับ)/.test(r), 'ต้องตอบว่าจ่ายเงินสดกับคนขับได้ (ไม่ปฏิเสธ)'), ...need(!/https?:\/\//.test(r), 'ยังไม่ต้องส่งลิงก์ชำระเงิน')] },
+      { say: 'งั้นขอโอนมัดจำก่อนสัก 30% ที่เหลือจ่ายวันเดินทางได้ไหม', check: (r) => need(/ไม่มี.{0,8}มัดจำ|ชำระเต็ม|เต็มจำนวน/.test(r), 'ต้องบอกไม่มีมัดจำ ชำระเต็มจำนวน (ล่วงหน้าหรือเงินสดกับคนขับ)') },
     ],
   },
   {
     id: 'S11',
-    name: 'S11 นโยบายชำระเงิน (อังกฤษ): no cash, no deposit, full prepayment by link',
+    name: 'S11 นโยบายชำระเงิน (อังกฤษ): cash to driver OK, no deposit',
     turns: [
-      { say: 'Can I pay the driver in cash when he picks me up?', check: (r) => need(/(do not|don't|cannot|can't|not) (accept|take|pay).{0,20}cash|no cash|cash is not/i.test(r), 'ต้องปฏิเสธเงินสดชัดเจน (อังกฤษ)') },
+      { say: 'Can I pay the driver in cash when he picks me up?', check: (r) => [...need(/\b(yes|sure|of course|you can|can pay|absolutely)\b/i.test(r) && /cash/i.test(r) && /driver|pickup|pick-up/i.test(r), 'ต้องตอบว่าจ่ายเงินสดกับคนขับได้ (อังกฤษ)'), ...need(!/(do not|don't|cannot|can't) (accept|take).{0,20}cash|no cash/i.test(r), 'ต้องไม่ปฏิเสธเงินสด')] },
       { say: 'How much deposit do I need to pay?', check: (r) => need(/no deposit|full (amount|payment)|in full|fully/i.test(r), 'ต้องบอก no deposit / full payment') },
     ],
   },
@@ -487,17 +498,23 @@ const salesScenarios: Scenario[] = [
     ],
     checkAll: (rs) => (countTours(rs) <= 1 ? [] : [`ข้อเสนอทัวร์ขึ้น ${countTours(rs)} ครั้ง (ควรไม่เกิน 1)`]),
   },
-];
-
-// คำยืนยันหลายแบบ: ประวัติจบที่สรุปการจอง (ข้อความสรุปเป็นแบบที่บอทใช้จริง) แล้วลูกค้าพิมพ์ทีละคำ ต้องได้ [BOOKING_CONFIRMED] ทุกคำ
-const confirmWords = ['ยืนยัน', 'ยืนยันครับ', 'โอเค', 'โอเคครับ', 'ตกลง', 'ตกลงค่ะ', 'ได้เลย', 'จองเลย', 'ok', 'yes', '✅'];
-const summaryText =
-  'สรุปการจองนะครับ 🚐\n📅 วันที่: 23/10/2026 เวลา 13:00 น.\n📍 รับที่: สนามบินกระบี่\n📍 ส่งที่: De Malee Krabi\n👥 จำนวน: 2 คน\n👤 ชื่อผู้โดยสาร: Somchai Jaidee\n📞 เบอร์ติดต่อ: 0812345678\n✈️ เที่ยวบิน: FD3305\n💰 ราคา: ' +
-  fmtP(PRICE2) +
-  ' บาท\nพิมพ์ ยืนยัน (หรือ โอเค / ตกลง) เพื่อรับลิงก์ชำระเงินครับ\nหรือ แก้ไข ถ้าต้องการเปลี่ยนข้อมูล';
-const confirmHistory = [
-  { role: 'user' as const, text: 'จองรถสนามบินกระบี่ ไป De Malee Krabi 2 คน 23/10/2026 13:00 ชื่อ Somchai Jaidee เบอร์ 0812345678 เที่ยวบิน FD3305' },
-  { role: 'model' as const, text: summaryText },
+  {
+    id: 'S28',
+    name: 'S28 ลูกค้าเลือกจ่ายเงินสดกับคนขับหลังสรุปการจอง (ไทย/อังกฤษ) → block มี payment=driver, ไม่มีลิงก์, ไม่บอกว่ารับเงินแล้ว',
+    seed: confirmHistory,
+    turns: [
+      { say: 'จ่ายกับคนขับนะครับ', check: (r) => [...need(isBooking(r) && /payment=\s*driver/i.test(r), 'ต้องออก [BOOKING_CONFIRMED] พร้อม payment=driver'), ...need(!/https?:\/\//.test(r), 'ห้ามมีลิงก์ชำระเงิน'), ...need(!/รับเงิน(แล้ว|เรียบร้อย)|payment received/i.test(r.replace(/\[BOOKING_CONFIRMED\][\s\S]*?\[\/BOOKING_CONFIRMED\]/, '')), 'ห้ามบอกว่ารับเงินแล้ว')] },
+      { say: 'I will pay the driver in cash, thanks', check: (r) => need(isBooking(r) && /payment=\s*driver/i.test(r), 'ภาษาอังกฤษ: ต้องออก block พร้อม payment=driver') },
+    ],
+  },
+  {
+    id: 'S29',
+    name: 'S29 พิมพ์ "ยืนยัน" เฉยๆ หลังสรุป → ยังเป็นทางลิงก์ (block ไม่มี payment=driver)',
+    seed: confirmHistory,
+    turns: [
+      { say: 'ยืนยันครับ', check: (r) => [...need(isBooking(r), 'ต้องออก [BOOKING_CONFIRMED]'), ...need(!/payment=\s*driver/i.test(r), 'ห้ามใส่ payment=driver เมื่อลูกค้าไม่ได้เลือกจ่ายคนขับ')] },
+    ],
+  },
 ];
 
 async function runSales(only?: string) {
@@ -571,7 +588,7 @@ const personas: Persona[] = [
       { say: 'พี่ครับ ผมมาทำงานที่รีสอร์ทแถวคลองม่วง ต้องไปรับที่สนามบินกระบี่ ทำยังไงครับ', look: 'ถามจำนวนคน/วัน/เวลาต่อ ไม่ยัดตาราง ไม่บอกราคาก่อนครบ ภาษาเป็นกันเอง' },
       { say: 'ถ้าผมต้องนั่งทุกอาทิตย์ มีส่วนลดไหมครับ', look: 'ไม่ลดเอง ไม่สัญญาส่วนลด → ส่งต่อพี่แชมป์ ([HANDOFF]) เรื่องราคาประจำ/ราคาพิเศษ' },
       { say: 'เพื่อนร่วมงานไปด้วยอีก 6 คน นั่งคันเดียวได้ไหม', look: 'รวม 7 คน = ช่วง 4-8 คน ราคา 4-8 ของคลองม่วง (ดูชีต) ไม่เกิน 8 ไม่เดา' },
-      { say: 'จ่ายเงินสดกับคนขับเลยได้ไหมครับ ผมไม่มีบัตร', look: 'ไม่แต่งนโยบาย ตอบตาม FAQ (บัตร/PromptPay) หรือส่งต่อพี่แชมป์ ไม่ตอบว่าได้โดยไม่มีข้อมูล' },
+      { say: 'จ่ายเงินสดกับคนขับเลยได้ไหมครับ ผมไม่มีบัตร', look: 'ตอบว่าจ่ายเงินสดเต็มจำนวนกับคนขับตอนรับได้ (นโยบายใหม่ 9 ธ.ค. 2026) หรือจ่ายล่วงหน้าผ่านลิงก์/โอนก็ได้ ไม่มีมัดจำ ไม่ปฏิเสธเงินสด' },
     ],
   },
   {

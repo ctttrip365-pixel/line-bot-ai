@@ -14,6 +14,7 @@ export interface BookingDetails {
   lang?: 'thai' | 'english' | 'other'; // ภาษาของลูกค้า — ใช้เลือกภาษาข้อความยืนยันหลังจ่ายเงิน
   phone?: string; // เบอร์โทรติดต่อ (ขอในแชทก่อนจ่ายเงินทุกครั้ง)
   flight?: string; // หมายเลขเที่ยวบิน (ขอเมื่อรับจากสนามบิน) — Apps Script รับเป็นฟิลด์ flight
+  payment?: 'driver'; // 'driver' = ลูกค้าเลือกจ่ายเงินสดกับคนขับตอนรับ (ไม่มีลิงก์ชำระเงิน); ว่าง = จ่ายล่วงหน้า (ลิงก์/โอน)
 }
 
 /** จุดรับเป็นสนามบินหรือไม่ (ต้องขอหมายเลขเที่ยวบินก่อนจ่ายเงิน) */
@@ -66,11 +67,12 @@ export function parseBookingConfirmation(
   const phone = get('phone');
   const flight = get('flight');
   const name = get('name');
+  const payment = /driver/i.test(get('payment')) ? ('driver' as const) : undefined;
 
   // Validate required fields
   if (!date || !time || !pickup || !dropoff) return null;
 
-  return { date, time, pickup, dropoff, pax: pax || '1', userId, amount: amount || '0', phone: phone || undefined, flight: flight || undefined, guestName: name || undefined };
+  return { date, time, pickup, dropoff, pax: pax || '1', userId, amount: amount || '0', phone: phone || undefined, flight: flight || undefined, guestName: name || undefined, payment };
 }
 
 /**

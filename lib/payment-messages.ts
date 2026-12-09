@@ -12,20 +12,33 @@ export function isKrabiAirportPickup(pickup: string): boolean {
   return /สนามบินกระบี่|krabi\s*airport|KBV/i.test(pickup);
 }
 
+/** paid = จ่ายแล้วผ่านลิงก์/โอน · driver = ลูกค้าเลือกจ่ายเงินสดกับคนขับตอนรับ (แชมป์สั่ง 9 ธ.ค. 2026) */
+type PayMode = 'paid' | 'driver';
+
 export function customerPaidText(b: BookingDetails, lang: MsgLang = 'thai'): string {
+  return bookingText(b, lang, 'paid');
+}
+
+/** ข้อความยืนยันการจองที่จ่ายกับคนขับ — บอกยอด + ให้เตรียมเงินสดบาทตอนรับ (ไม่มีคำว่ารับเงินแล้ว) */
+export function customerDriverPayText(b: BookingDetails, lang: MsgLang = 'thai'): string {
+  return bookingText(b, lang, 'driver');
+}
+
+function bookingText(b: BookingDetails, lang: MsgLang, mode: PayMode): string {
   const name = (b.guestName ?? '').trim();
   const amount = Number(b.amount).toLocaleString('en-US');
   const gate = isKrabiAirportPickup(b.pickup);
+  const driver = mode === 'driver';
 
   if (lang === 'thai') {
     return [
-      '✅ รับเงินเรียบร้อยแล้วครับ!',
+      driver ? '✅ รับการจองเรียบร้อยแล้วครับ!' : '✅ รับเงินเรียบร้อยแล้วครับ!',
       '',
       `📅 ${b.date} เวลา ${b.time} น.`,
       `📍 ${b.pickup} → ${b.dropoff}`,
       `👥 ${b.pax} คน`,
       ...(name ? [`👤 ชื่อผู้โดยสาร: ${name}`] : []),
-      `💰 ${amount} บาท`,
+      driver ? `💵 ชำระเงินสด ${amount} บาท กับคนขับตอนรับครับ (รบกวนเตรียมเงินสดเป็นเงินบาทตามยอดนี้ ไม่ต้องจ่ายล่วงหน้า)` : `💰 ${amount} บาท`,
       ...(b.flight ? [`✈️ เที่ยวบิน: ${b.flight}`] : []),
       ...(gate
         ? [
@@ -43,13 +56,13 @@ export function customerPaidText(b: BookingDetails, lang: MsgLang = 'thai'): str
   }
 
   return [
-    '✅ Payment received — thank you!',
+    driver ? '✅ Booking confirmed — thank you!' : '✅ Payment received — thank you!',
     '',
     `📅 ${b.date} at ${b.time}`,
     `📍 ${b.pickup} → ${b.dropoff}`,
     `👥 ${b.pax} passenger${b.pax === '1' ? '' : 's'}`,
     ...(name ? [`👤 Passenger name: ${name}`] : []),
-    `💰 ${amount} THB`,
+    driver ? `💵 Please pay ${amount} THB in cash (Thai baht) to the driver at pickup. No prepayment needed.` : `💰 ${amount} THB`,
     ...(b.flight ? [`✈️ Flight: ${b.flight}`] : []),
     ...(gate
       ? [
