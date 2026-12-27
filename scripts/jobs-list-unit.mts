@@ -1,6 +1,6 @@
 // scripts/jobs-list-unit.mts — unit test คำสั่ง "งาน" (lib/jobs-list.ts) ไม่ใช้บริการภายนอก
 import assert from 'node:assert/strict';
-import { formatJobsList, splitTitle } from '../lib/jobs-list';
+import { formatJobsList, splitTitle, vehicleType } from '../lib/jobs-list';
 
 const NOW = Date.parse('2026-12-27T23:00:00+07:00');
 const ev = (eventId: string, date: string, time: string, summary: string, description = '') => ({
@@ -40,4 +40,10 @@ assert.ok(out.slice(1).every((m) => /(ธ\.ค\.|ม\.ค\.) · \d{2}:\d{2}/.tes
 assert.deepEqual(splitTitle('Daytrip AAAA1111: Phuket→Ao Nang | Guest | 2+2 kids | Van | 13:00'), {
   ref: 'Daytrip AAAA1111', who: 'Guest · 2+2 kids', route: 'Phuket → Ao Nang',
 });
+assert.equal(vehicleType('A | B | SUV | 4 Pax', ''), 'SUV');
+assert.equal(vehicleType('Daytrip: X | B', 'Vehicle: Toyota Hiace Commuter 10 Seater'), 'รถตู้');
+assert.equal(vehicleType('A | B', 'Tour: Krabi: Private Tour (Private Car, 1-3 guests)'), 'เก๋ง');
+assert.equal(vehicleType('TRA0001 | ส่งออก', '🚗 งานคนขับ – 28 ธ.ค.\n🚗 รถตู้ 2 คัน'), 'รถตู้');
+assert.equal(vehicleType('WOA1 | B | X→Y', '⚠️ วันเดียวกันมีคิว Sören (Van)\nDriver: Ball'), '', 'ไม่หยิบรถของงานอื่นในบรรทัดเตือน');
+assert.ok(text.includes('ไม่ระบุประเภทรถ'));
 console.log('jobs-list-unit: ผ่านทั้งหมด');

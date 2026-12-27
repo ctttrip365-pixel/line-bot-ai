@@ -22,7 +22,7 @@ export function splitTitle(summary: string): { ref: string; who: string; route: 
   const route = parts.find((p) => p.includes('→')) ?? '';
   // ตัดช่องเวลา วันที่ และประเภทรถ ออก (เวลา/วันโชว์จากปฏิทินอยู่แล้ว)
   const rest = parts.filter(
-    (p) => p !== route && !/^\d{1,2}:\d{2}$/.test(p) && !/^\d{1,2}[A-Za-z]{3}\d{2}$/.test(p) && !/^(van|suv|sedan)$/i.test(p)
+    (p) => p !== route && !/^\d{1,2}:\d{2}$/.test(p) && !/^\d{1,2}[A-Za-z]{3}\d{2}$/.test(p) && !/^(van|suv|sedan|เก๋ง|รถตู้)$/i.test(p)
   );
   const hasRef = rest.length > 1 && (/\d/.test(rest[0]) || /^daytrip\b/i.test(rest[0]));
   return {
@@ -30,6 +30,22 @@ export function splitTitle(summary: string): { ref: string; who: string; route: 
     who: (hasRef ? rest.slice(1) : rest).join(' · '),
     route: route.replace(/\s*→\s*/g, ' → '),
   };
+}
+
+const carIn = (t: string) =>
+  /suv/i.test(t) ? 'SUV' : /sedan|เก๋ง|\bcar\b/i.test(t) ? 'เก๋ง' : /\bvan\b|hiace|commuter|minibus|รถตู้/i.test(t) ? 'รถตู้' : '';
+
+/**
+ * ประเภทรถของงาน — อ่านเฉพาะช่องที่ระบุรถจริง (บรรทัด Vehicle:/รถ:/🚗, ช่องในชื่อ event, บรรทัด Tour:)
+ * ห้ามค้นทั้ง description เพราะบรรทัดเตือน ⚠️ พูดถึงรถของงานอื่น; ไม่มีข้อมูล = '' (ไม่เดาจากจำนวนคน)
+ */
+export function vehicleType(summary: string, description: string): string {
+  const lines = description.split('\n').map((l) => l.trim());
+  // หลายบรรทัดขึ้นต้นด้วย 🚗 ได้ (หัวข้อ "🚗 งานคนขับ") — เอาบรรทัดแรกที่บอกชนิดรถจริง
+  const own = lines.filter((l) => /^(vehicle\s*:|รถ\s*:|🚗)/i.test(l)).map(carIn).find(Boolean);
+  const inTitle = summary.split('|').map((p) => p.trim()).find((p) => /^(van|suv|sedan|เก๋ง|รถตู้)$/i.test(p));
+  const tour = lines.find((l) => /^tour\s*:/i.test(l))?.match(/\(([^()]*)\)\s*$/)?.[1];
+  return own || carIn(inTitle ?? '') || carIn(tour ?? '');
 }
 
 /** คนขับนอก: โชว์ชื่อจริงที่พิมพ์ต่อท้ายไว้ในปฏิทิน เช่น "Driver: Outside (ext) สมชาย" */
@@ -68,6 +84,7 @@ export function formatJobsList(
         ? `<b>${i + 1}) ${dayLabel(job.date)} · ${job.time}</b>  🚐 <b>${esc(driver)}</b>`
         : `❗ <b>${i + 1}) ${dayLabel(job.date)} · ${job.time}  ยังไม่มีคนขับ</b>`,
       [who, ref].filter(Boolean).map(esc).join(' · '),
+      `🚘 <b>${vehicleType(ev?.summary ?? job.summary, ev?.description ?? '') || 'ไม่ระบุประเภทรถ'}</b>`,
       esc(route),
       job.proposedName ? `⏳ เสนอ ${esc(job.proposedName)} ไว้ รอยืนยัน` : '',
     ]
