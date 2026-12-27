@@ -10,11 +10,11 @@ import { routeSideJobMessage, handleSideJobCallback } from '@/lib/sidejob-intake
 import { handleSummaryCommand } from '@/lib/sidejob-daily';
 import { runChangeDriver, consumeWaitingDate, handleChangeDriverDay } from '@/lib/change-driver';
 import { runDriverJobs, runDriverJobsFor, runUnassignedJobs } from '@/lib/driver-jobs';
+import { sendJobsList } from '@/lib/jobs-list';
 import { getRedis } from '@/lib/history';
 import { rejectPlace, adoptConflictZone } from '@/lib/place-zones';
 import { zoneLabelTh } from '@/lib/prices';
-import { confirmAssignment, cancelAssignment, listAssignmentsStrict, confirmStatusLines } from '@/lib/assignments';
-import { listCalendarEvents } from '@/lib/gas-client';
+import { confirmAssignment, cancelAssignment, confirmStatusLines } from '@/lib/assignments';
 import { listDrivers } from '@/lib/drivers';
 import { getLeaveRequest, resolveLeaveRequest } from '@/lib/leave';
 import { markNeedsReassignment } from '@/lib/assignments';
@@ -32,48 +32,6 @@ export const maxDuration = 60;
 // ทุกเดือนที่ picker แสดงอยู่ตอนนี้ไปเลย ปลอดภัยกว่าและถูกกว่าการเสีย round-trip ไปหา job_date จริงก่อน
 async function invalidateJobsCacheForVisibleMonths(): Promise<void> {
   await Promise.all(monthsInRollingRange().map((m) => invalidateJobsCache(m)));
-}
-
-/** งานที่ลงคนขับแล้ว (confirmed/notified) ตั้งแต่วันนี้เป็นต้นไป เรียงตามวัน พร้อมปุ่ม ❌ ยกเลิกรายงาน */
-async function sendJobsList(): Promise<void> {
-  const [assignments, drivers] = await Promise.all([listAssignmentsStrict(), listDrivers()]);
-  const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); // วันที่ไทย
-  const horizon = new Date(Date.now() + 7 * 3600 * 1000 + 60 * 24 * 3600 * 1000).toISOString().slice(0, 10); // 2 เดือนข้างหน้า
-  const jobs = assignments
-    .filter((a) => (a.status === 'confirmed' || a.status === 'notified') && a.job_date >= today && a.job_date <= horizon)
-    .sort((a, b) => (a.job_date + a.job_start_time).localeCompare(b.job_date + b.job_start_time))
-    .slice(0, 50);
-
-  if (jobs.length === 0) {
-    await sendTelegramMessage('ตอนนี้ไม่มีงานที่ลงคนขับไว้ (ตั้งแต่วันนี้เป็นต้นไป) ครับ');
-    return;
-  }
-
-  // ชื่องาน (เลข booking/แขก) จากปฏิทิน — ถ้าอ่านไม่ได้ก็แสดงแค่วัน/เวลา/คนขับ
-  const names = new Map<string, string>();
-  try {
-    const to = new Date(Date.now() + 7 * 3600 * 1000 + 60 * 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const cal = await listCalendarEvents(`${today}T00:00:00+07:00`, `${to}T23:59:59+07:00`);
-    if (cal.ok && cal.data) for (const ev of cal.data) names.set(ev.eventId, ev.summary.split('|').slice(0, 3).join('|').trim());
-  } catch {
-    /* ไม่มีชื่องานก็ยังใช้งานได้ */
-  }
-
-  const driverName = (id: string) => drivers.find((d) => d.driver_id === id)?.display_name ?? id;
-  const lines = jobs.map((j, i) => `${i + 1}. ${j.job_date} ${j.job_start_time} — ${driverName(j.driver_id)}${names.get(j.booking_event_id) ? `\n    ${names.get(j.booking_event_id)}` : ''}`);
-  const buttons = jobs.map((j, i) => [
-    { text: `❌ ยกเลิก #${i + 1} ${j.job_date.slice(5)} ${j.job_start_time} ${driverName(j.driver_id)}`, callback_data: `unassign_ask:${j.booking_event_id}` },
-  ]);
-  // Telegram จำกัด 4,096 ตัวอักษร/ข้อความ → แบ่งส่งทีละ 10 งาน (แต่ละก้อนมีปุ่มของตัวเอง)
-  const CHUNK = 10;
-  const total = Math.ceil(jobs.length / CHUNK);
-  for (let i = 0; i < jobs.length; i += CHUNK) {
-    const n = i / CHUNK + 1;
-    await sendTelegramMessage(
-      [`📋 <b>งานที่ลงคนขับแล้ว (${jobs.length} งาน ภายใน 2 เดือน)</b>${total > 1 ? ` — ชุด ${n}/${total}` : ''}`, '', ...lines.slice(i, i + CHUNK)].join('\n'),
-      buttons.slice(i, i + CHUNK)
-    );
-  }
 }
 
 export async function POST(req: Request) {
@@ -204,7 +162,7 @@ export async function POST(req: Request) {
         ]);
       buttons.push([{ text: '❌ ยกเลิกคนขับ (ไม่มีคนขับ)', callback_data: `unassign_ask:${bookingEventId}` }]);
       await answerCallbackQuery(cq.id);
-      await sendTelegramMessage('เลือกคนขับแทนครับ:', buttons);
+      await sendTelegramMessage('เลือกคนขับแทนครับ:', buttons, { replyTo: cq.message?.message_id });
     } else if (action === 'unassign_ask') {
       // ขั้นยืนยันก่อนยกเลิกจริง (กันกดพลาด) — แชมป์เลือกได้ว่าจะจัดเอง หรือให้ระบบหาคนใหม่
       const [bookingEventId] = rest;
@@ -220,7 +178,8 @@ export async function POST(req: Request) {
           [{ text: '✅ ยกเลิก (ผมจัดเอง)', callback_data: `unassign_do:${bookingEventId}:m` }],
           [{ text: '🔁 ยกเลิก + ให้ระบบหาคนใหม่', callback_data: `unassign_do:${bookingEventId}:a` }],
           [{ text: '↩️ ไม่ยกเลิก', callback_data: `unassign_no:${bookingEventId}` }],
-        ]
+        ],
+        { replyTo: cq.message?.message_id }
       );
     } else if (action === 'unassign_no') {
       await answerCallbackQuery(cq.id, 'ไม่ยกเลิกครับ');

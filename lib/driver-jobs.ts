@@ -119,7 +119,8 @@ function parseDriverLine(desc: string): { name: string; id?: string } | null {
   const raw = m[1].trim();
   const idm = raw.match(/\(([^)]+)\)\s*$/);
   const name = raw.replace(/\s*\(.*\)\s*$/, '').trim();
-  return name ? { name, id: idm?.[1]?.trim() } : null;
+  // "Driver: ยังไม่ระบุ" = ยังไม่มีคนขับ
+  return name && !/^(ยังไม่|-)/.test(name) ? { name, id: idm?.[1]?.trim() } : null;
 }
 
 export function classifyJobs(

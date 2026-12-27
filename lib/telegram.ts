@@ -25,7 +25,8 @@ function apiUrl(method: string): string {
 /** คืน message_id ของข้อความที่ส่ง (ใช้ผูกการ์ด↔งาน เพื่อให้แชมป์ reply แก้ไขได้) — ส่งไม่สำเร็จคืน undefined */
 export async function sendTelegramMessage(
   text: string,
-  buttons?: InlineButton[][]
+  buttons?: InlineButton[][],
+  opts: { silent?: boolean; replyTo?: number } = {}
 ): Promise<number | undefined> {
   const chatId = process.env.TELEGRAM_CHAMP_CHAT_ID;
   if (!chatId) {
@@ -34,7 +35,7 @@ export async function sendTelegramMessage(
   }
 
   try {
-    const res = await fetch(apiUrl('sendMessage'), {
+    const send = () => fetch(apiUrl('sendMessage'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -42,9 +43,18 @@ export async function sendTelegramMessage(
         text,
         parse_mode: 'HTML',
         reply_markup: buttons ? { inline_keyboard: buttons } : undefined,
+        disable_notification: opts.silent || undefined,
+        reply_parameters: opts.replyTo ? { message_id: opts.replyTo, allow_sending_without_reply: true } : undefined,
       }),
       signal: AbortSignal.timeout(8000),
     });
+    let res = await send();
+    // ส่งถี่เกิน (429) = ข้อความยังไม่ถูกส่ง รอตามที่ Telegram บอกแล้วส่งใหม่ครั้งเดียว
+    if (res.status === 429) {
+      const wait = ((await res.json().catch(() => null)) as { parameters?: { retry_after?: number } } | null)?.parameters?.retry_after ?? 1;
+      await new Promise((r) => setTimeout(r, Math.min(wait, 10) * 1000));
+      res = await send();
+    }
     if (!res.ok) {
       log.error('telegram.send_failed', { status: res.status, body: await res.text() });
       return undefined;
