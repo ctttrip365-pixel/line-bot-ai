@@ -78,7 +78,7 @@ export function formatJobsList(
     // ยกเลิกได้เฉพาะงานที่มีแถวในชีต — งานที่พิมพ์ชื่อคนขับในปฏิทินเองให้ปุ่ม "เปลี่ยนคนขับ" แทน
     const status = latest.get(job.eventId)?.status;
     const button: InlineButton = !driver
-      ? { text: '❗ จัดคนขับ', callback_data: `reassign:${job.eventId}` }
+      ? { text: '🙋‍♂️ จัดคนขับ', callback_data: `reassign:${job.eventId}` }
       : status === 'confirmed' || status === 'notified'
         ? { text: '❌ ยกเลิกคนขับ', callback_data: `unassign_ask:${job.eventId}` }
         : { text: '🔄 เปลี่ยนคนขับ', callback_data: `reassign:${job.eventId}` };
