@@ -35,6 +35,13 @@ export function splitTitle(summary: string): { ref: string; who: string; route: 
 const carIn = (t: string) =>
   /suv/i.test(t) ? 'SUV' : /sedan|เก๋ง|\bcar\b/i.test(t) ? 'เก๋ง' : /\bvan\b|hiace|commuter|minibus|รถตู้/i.test(t) ? 'รถตู้' : '';
 
+/** จำนวนคนรวมเด็ก: บรรทัด "Pax: 2 adults + 3 children" = 5, ชื่อ event "5 Pax"; สองที่ไม่ตรงกันเอาค่ามาก */
+function paxCount(summary: string, lines: string[]): number {
+  const line = lines.find((l) => /^pax\s*:/i.test(l))?.replace(/\([^)]*\)|\|.*$/g, '') ?? '';
+  const inDesc = (line.match(/\d+/g) ?? []).reduce((sum, n) => sum + Number(n), 0);
+  return Math.max(inDesc, Number(summary.match(/(\d+)\s*pax/i)?.[1] ?? 0));
+}
+
 /**
  * ประเภทรถของงาน — อ่านเฉพาะช่องที่ระบุรถจริง (บรรทัด Vehicle:/รถ:/🚗, ช่องในชื่อ event, บรรทัด Tour:)
  * ห้ามค้นทั้ง description เพราะบรรทัดเตือน ⚠️ พูดถึงรถของงานอื่น; ไม่มีข้อมูล = '' (ไม่เดาจากจำนวนคน)
@@ -45,7 +52,11 @@ export function vehicleType(summary: string, description: string): string {
   const own = lines.filter((l) => /^(vehicle\s*:|รถ\s*:|🚗)/i.test(l)).map(carIn).find(Boolean);
   const inTitle = summary.split('|').map((p) => p.trim()).find((p) => /^(van|suv|sedan|เก๋ง|รถตู้)$/i.test(p));
   const tour = lines.find((l) => /^tour\s*:/i.test(l))?.match(/\(([^()]*)\)\s*$/)?.[1];
-  return own || carIn(inTitle ?? '') || carIn(tour ?? '');
+  // งานคู่ค้า WOA/VTL ไม่เกิน 4 คนใช้ได้ทั้ง SUV และรถตู้ (ถ้าใน event ระบุรถไว้ ให้ยึดตาม event)
+  // แขกมากกว่า 4 คนต้องใช้รถตู้เสมอ (กฎของ CTT — ชนะค่าใน event ด้วย)
+  const partner = /^\W*(WOA|VTL)[-\s]?\d/i.test(summary) ? 'SUV หรือ รถตู้' : '';
+  if (partner && paxCount(summary, lines) > 4) return 'รถตู้';
+  return own || carIn(inTitle ?? '') || carIn(tour ?? '') || partner;
 }
 
 /** คนขับนอก: โชว์ชื่อจริงที่พิมพ์ต่อท้ายไว้ในปฏิทิน เช่น "Driver: Outside (ext) สมชาย" */
