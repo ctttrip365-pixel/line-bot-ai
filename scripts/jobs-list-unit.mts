@@ -15,8 +15,8 @@ const events = [
   ev('a', '2026-12-28', '09:00', 'GYGABCDEFGH | A & Co | X→Y | SUV | 4 Pax | 28Dec26 | 09:00', 'Driver: Outside (ext) สมชาย'),
   ev('cancel', '2026-12-28', '10:00', '❌ ยกเลิก | GYGZZZZZZZZ | C | 4 Pax', 'Booking No: GYGZZZZZZZZ'),
   ev('open', '2026-12-28', '11:00', 'TRA0013 | รับเข้า: สนามบิน → โรงแรม', 'Driver: ยังไม่ระบุ'),
-  ev('last', '2027-01-05', '08:00', 'VTL1 | D | X→Y', 'Driver: Ball (ball)'),
-  ev('far', '2027-01-06', '08:00', 'VTL2 | E | X→Y', 'Driver: Ball (ball)'),
+  ev('last', '2027-01-02', '08:00', 'VTL1 | D | X→Y', 'Driver: Ball (ball)'),
+  ev('far', '2027-01-03', '08:00', 'VTL2 | E | X→Y', 'Driver: Ball (ball)'),
 ];
 const assignments = [row('b', 'ball', 'confirmed'), row('a', 'ext', 'confirmed'), row('cancel', 'ball', 'confirmed'), row('gone', 'ball', 'confirmed')];
 
@@ -25,9 +25,9 @@ const text = out.map((m) => m.text).join('\n');
 assert.ok(text.indexOf('A &amp; Co') < text.indexOf('WOA1'), 'เรียงตามวัน');
 assert.ok(text.includes('สมชาย (นอก)'));
 assert.ok(!text.includes('ยกเลิก |') && !text.includes('GYGZZZZZZZZ'), 'งานยกเลิกต้องไม่โชว์');
-assert.ok(text.includes('VTL1') && !text.includes('VTL2'), 'แค่ 10 วัน');
+assert.ok(text.includes('VTL1') && !text.includes('VTL2'), 'แค่ 7 วัน');
 assert.ok(text.includes('ยังไม่มีคนขับ 1 งาน'));
-assert.ok(text.includes('❗ <b>2) 11:00  ยังไม่มีคนขับ</b>'), 'งานว่างอยู่ตามลำดับวันเวลา');
+assert.ok(text.includes('❗ <b>2) จ 28 ธ.ค. · 11:00  ยังไม่มีคนขับ</b>'), 'งานว่างอยู่ตามลำดับวันเวลา');
 // หนึ่งงานต่อหนึ่งข้อความ ปุ่มอยู่ใต้งานของตัวเอง
 assert.equal(out.length, 1 + 4, 'หัวรายการ + งานละ 1 ข้อความ');
 assert.equal(out[0].buttons, undefined);
@@ -35,7 +35,7 @@ assert.deepEqual(
   out.slice(1).map((m) => m.buttons!.flat().map((b) => b.callback_data)),
   [['unassign_ask:a'], ['reassign:open'], ['unassign_ask:b'], ['reassign:last']]
 );
-assert.equal(out.filter((m) => m.text.includes('📅')).length, 3, 'หัววันขึ้นที่งานแรกของแต่ละวัน');
+assert.ok(out.slice(1).every((m) => /(ธ\.ค\.|ม\.ค\.) · \d{2}:\d{2}/.test(m.text)), 'ทุกงานโชว์วันที่');
 
 assert.deepEqual(splitTitle('Daytrip AAAA1111: Phuket→Ao Nang | Guest | 2+2 kids | Van | 13:00'), {
   ref: 'Daytrip AAAA1111', who: 'Guest · 2+2 kids', route: 'Phuket → Ao Nang',

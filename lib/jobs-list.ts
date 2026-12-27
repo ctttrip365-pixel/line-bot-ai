@@ -1,4 +1,4 @@
-// lib/jobs-list.ts — คำสั่ง Telegram "งาน": งาน 10 วันข้างหน้า (รวมงานที่ยังไม่มีคนขับ ติด ❗) แยกตามวัน อ่านง่ายบนมือถือ
+// lib/jobs-list.ts — คำสั่ง Telegram "งาน": งาน 7 วันข้างหน้า (รวมงานที่ยังไม่มีคนขับ ติด ❗) เรียงตามวันเวลา อ่านง่ายบนมือถือ
 // ยึดปฏิทินเป็นหลัก (classifyJobs) — งานที่ยกเลิก/ลบจากปฏิทินแล้วจะไม่โชว์ แม้ชีต Assignments_Log ยังค้างอยู่
 
 import { listCalendarEvents, type CalendarEventSummary } from './gas-client';
@@ -8,7 +8,7 @@ import { classifyJobs, type MonthJob } from './driver-jobs';
 import { sendTelegramMessage, type InlineButton } from './telegram';
 import { bangkokToday, addDaysYmd, dayLabel } from './thai-date';
 
-export const JOBS_WINDOW_DAYS = 10;
+export const JOBS_WINDOW_DAYS = 7;
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -59,21 +59,20 @@ export function formatJobsList(
   const header = `📋 <b>งาน ${JOBS_WINDOW_DAYS} วัน</b> (${range})\nทั้งหมด ${jobs.length} งาน · ${open ? `❗ <b>ยังไม่มีคนขับ ${open} งาน</b>` : '✅ มีคนขับครบ'}`;
 
   // Telegram วางปุ่มได้แค่ใต้ข้อความ → ส่งงานละ 1 ข้อความ ให้ปุ่มอยู่ใต้งานของมันเอง
-  let day = '';
   const cards = jobs.map((job, i) => {
     const ev = byEvent.get(job.eventId);
     const { ref, who, route } = splitTitle(ev?.summary ?? job.summary);
     const driver = driverLabel(job, ev);
     const text = [
-      job.date !== day ? `📅 <b>${dayLabel(job.date)}</b>\n` : '',
-      driver ? `<b>${i + 1}) ${job.time}</b>  🚐 <b>${esc(driver)}</b>` : `❗ <b>${i + 1}) ${job.time}  ยังไม่มีคนขับ</b>`,
+      driver
+        ? `<b>${i + 1}) ${dayLabel(job.date)} · ${job.time}</b>  🚐 <b>${esc(driver)}</b>`
+        : `❗ <b>${i + 1}) ${dayLabel(job.date)} · ${job.time}  ยังไม่มีคนขับ</b>`,
       [who, ref].filter(Boolean).map(esc).join(' · '),
       esc(route),
       job.proposedName ? `⏳ เสนอ ${esc(job.proposedName)} ไว้ รอยืนยัน` : '',
     ]
       .filter(Boolean)
       .join('\n');
-    day = job.date;
 
     // ยกเลิกได้เฉพาะงานที่มีแถวในชีต — งานที่พิมพ์ชื่อคนขับในปฏิทินเองให้ปุ่ม "เปลี่ยนคนขับ" แทน
     const status = latest.get(job.eventId)?.status;
